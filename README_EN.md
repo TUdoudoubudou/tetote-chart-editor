@@ -1,5 +1,7 @@
 # Tetote Chart Editor
 
+[中文](README.md)
+
 ## Launch
 
 Download the latest editor archive from Releases and extract it.
