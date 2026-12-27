@@ -1,5 +1,7 @@
 # Tetote 谱面编辑器
 
+[English](README_EN.md)
+
 ## 启动
 
 从 Releases 下载最新版编辑器压缩包并解压。
