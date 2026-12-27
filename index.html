@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="tetote-build" content="1227-1535">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tetote 谱面编辑器</title>
+<style>
+  :root {
+    --bg: #0d1017; --panel: #171b26; --panel2: #1f2431; --line: #30374a;
+    --text: #e8ecf6; --muted: #98a2b8; --accent: #6ca8ff; --hot: #ff6ca8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px; overflow-x: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0 8px 0 0; font-size: 16px; font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
+  header h1 small { color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 6px; }
+  label { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+  select, button, input[type=number], input[type=text] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px;
+  }
+  button { cursor: pointer; user-select: none; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+  button.danger:hover { border-color: #ff5c8a; color: #ff8fb4; }
+  button.active { background: #2a3d5c; border-color: var(--accent); color: #fff; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+  .spacer { flex: 1; }
+  .toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .layout { display: flex; gap: 12px; padding: 12px 18px 8px; align-items: flex-start; }
+  .phone {
+    flex: 0 0 auto; background: #05070c; border: 1px solid var(--line);
+    border-radius: 14px; padding: 4px; box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  }
+  /* Game viewport: 9:16 portrait (default) or 16:9 wide. Note coordinates are
+     normalized +/-0.5, so widening the stage widens the playable area and the
+     extended note zone automatically matches the in-game wide mode. */
+  .stage-wrap {
+    position: relative; width: min(38vw, 372px); aspect-ratio: 9 / 16;
+    background: radial-gradient(ellipse at 50% 62%, #1b2233 0%, #0a0d14 78%);
+    border-radius: 10px; overflow: hidden; cursor: crosshair;
+  }
+  /* Wide mode keeps the same 9:16 playfield HEIGHT on screen; the extra width
+     is the extension area. Note sizes are derived from the playfield width
+     (height * 0.5625), so they stay identical in both modes. */
+  .stage-wrap.wide { width: min(56vw, 820px); aspect-ratio: 16 / 9; }
+  /* Viewport mode switch sits directly above the stage so it is obvious. */
+  .viewport-bar {
+    display: flex; align-items: center; gap: 8px; padding: 5px 4px 8px;
+    font-size: 11px; color: var(--muted);
+  }
+  .view-mode-btn {
+    padding: 6px 12px; font-size: 12px; font-weight: 600; line-height: 1.3;
+    cursor: pointer; border: 1px solid #5b7cff; border-radius: 6px;
+    background: #24304a; color: #cdd8ff; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(91,124,255,.25);
+  }
+  .view-mode-btn:hover { background: #2f3d66; border-color: #8aa4ff; }
+  .view-mode-btn:active { transform: translateY(1px); }
+  /* Layer order (bottom -> top): video -> height reference -> VRM model -> notes.
+     Each layer gets its own stacking context so a GPU-composited <video> or
+     WebGL canvas cannot be reordered by the browser during compositing. */
+  #stageVideo {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; z-index: 1; pointer-events: none;
+    transform-origin: center center; display: none; isolation: isolate;
+  }
+  /* Optional model-height reference image. Sits below the model so the model
+     draws on top of it, and below the note canvas. */
+  #refImage {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; z-index: 2; pointer-events: none;
+    isolation: isolate; display: none; opacity: 0.5;
+  }
+  #vrmCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; display: none; isolation: isolate; background: transparent; }
+  #stage { display: block; position: relative; z-index: 4; width: 100%; height: 100%; isolation: isolate; }
+  .stage-overlay {
+    position: absolute; top: 8px; left: 10px; pointer-events: none; z-index: 5;
+    font-size: 10px; color: var(--muted); line-height: 1.6;
+    text-shadow: 0 1px 3px #000;
+  }
+  .stage-overlay b { color: var(--text); font-weight: 600; }
+  .song-info { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-height: 64px; }
+  .song-cover {
+    width: 64px; height: 64px; flex: 0 0 auto; object-fit: cover;
+    border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: #111;
+  }
+  .song-info .song-text { flex: 1 1 auto; min-width: 110px; }
+  .song-info .song-title { font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .song-info .song-artist { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  /* song statistics sit on the right of the song info row */
+  .song-info .stat-grid { flex: 0 1 320px; margin: 0; grid-template-columns: repeat(4, minmax(46px, 1fr)); }
+  .song-info .stat { padding: 4px 6px; }
+  .song-info .stat .v { font-size: 13px; }
+  .motion-row { padding: 0 18px 6px; }
+  .motion-row button {
+    width: 100%; text-align: left; padding: 4px 8px; font-size: 11px;
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--line);
+    border-radius: 6px; cursor: pointer;
+  }
+  .motion-row button:hover { color: var(--text); border-color: var(--accent); }
+  .motion-row button.on { color: var(--accent); }
+  @media (max-width: 1100px) {
+    .song-info { flex-wrap: wrap; }
+    .song-info .stat-grid { flex: 1 1 100%; }
+  }
+  .video-toolbar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 7px 18px; background: #141925; border-bottom: 1px solid var(--line);
+    font-size: 11px; color: var(--muted);
+  }
+  .video-toolbar.off { opacity: .45; }
+  .video-toolbar input[type=range] { width: 92px; accent-color: var(--accent); vertical-align: middle; }
+  .video-toolbar input[type=number] { width: 60px; padding: 2px 4px; font-size: 11px; }
+  .video-toolbar .vnum { font-variant-numeric: tabular-nums; color: var(--text); min-width: 34px; display: inline-block; }
+  .video-toolbar .vstatus { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .video-toolbar .vstatus.err { color: #ff8fb4; }
+  .vrm-toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 18px; background: var(--panel2); border-bottom: 1px solid var(--line);
+  }
+  .vrm-toolbar.off { opacity: .45; }
+  .vrm-toolbar input[type=range] { width: 84px; accent-color: var(--hot); vertical-align: middle; }
+  .vrm-toolbar input[type=number] { width: 58px; padding: 2px 4px; font-size: 11px; }
+  .vrm-toolbar .vnum { font-variant-numeric: tabular-nums; color: var(--text); min-width: 32px; display: inline-block; }
+  .vrm-toolbar .vstatus { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vrm-toolbar .vstatus.err { color: #ff8fb4; }
+  header h1 small.vbuild { color: #6d7896; font-size: 11px; font-variant-numeric: tabular-nums; }
+  header h1 small.vbuild.stale { color: #ffb45c; font-weight: 700; }
+  .ref-toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 18px; background: #12172a; border-bottom: 1px solid var(--line);
+    font-size: 11px; color: var(--muted);
+  }
+  .ref-toolbar.off { opacity: .45; }
+  .ref-toolbar input[type=range] { width: 100px; accent-color: #b48cff; vertical-align: middle; }
+  .ref-toolbar .vnum { font-variant-numeric: tabular-nums; color: var(--text); min-width: 32px; display: inline-block; }
+  .phone-meta { font-size: 10px; color: var(--muted); padding: 5px 3px 1px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  /* 谱面编辑下方的操作按钮画布：等宽排列，按键适中 */
+  .ops-canvas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px;
+    padding: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+  .ops-canvas button { font-size: 12px; padding: 8px 2px; min-height: 34px; border-radius: 6px; }
+  /* 右列轨迹区：各块左对齐、等宽 */
+  .trace-column { display: flex; flex-direction: column; gap: 8px; }
+  .trace-column .prop-actions { margin-top: 0; }
+  .mode-toggle { flex: 0 0 auto; font-size: 10px; padding: 3px 8px; border-radius: 10px;
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .mode-toggle.active { background: #2f7d55; border-color: #55c98a; color: #eafff2; font-weight: 600; }
+  /* 模型手部放置：音符类型下方常驻一行（开关 + 偏移 + 采样步长） */
+  .model-place { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; padding: 6px 8px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
+  .model-place button { font-size: 11px; padding: 4px 10px; }
+  .model-place label { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .model-place input { width: 64px; padding: 3px 5px; font-size: 11px; }
+  .model-place .mphint { color: var(--muted); font-size: 10px; }
+  .model-place .mp-ctl { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .model-place .mphint.warn { color: #ff9ec4; }
+  /* right column = three stacked panes: song / edit / selected-note props */
+  .side {
+    flex: 1 1 auto; min-width: 380px; display: flex; flex-direction: column; gap: 10px;
+    max-height: min(84vh, 780px);
+  }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .song-pane, .edit-pane { flex: 0 0 auto; }
+  .song-pane h2 { display: flex; align-items: center; justify-content: space-between; }
+  .pane-cfg { padding: 2px 8px; font-size: 11px; line-height: 1.6; color: var(--muted);
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+    font-weight: 500; letter-spacing: 0; }
+  .pane-cfg:hover { color: var(--text); border-color: var(--accent); }
+  .diff-cell label { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+  .diff-cell input[type=checkbox]:disabled { cursor: default; opacity: .75; }
+  .diff-cell input[type=number]:disabled { opacity: .35; }
+  .prop-pane { flex: 1 1 auto; min-height: 240px; overflow-y: auto; }
+  .side h2, .pane h2 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .06em; }
+  .pane h3 { margin: 10px 0 5px; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stat { background: var(--panel2); border-radius: 6px; padding: 6px 8px; }
+  .stat .v { font-size: 15px; font-weight: 600; }
+  .stat .k { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .prop-grid { display: grid; grid-template-columns: 62px 1fr; gap: 5px 6px; align-items: center; font-size: 11px; }
+  .prop-grid label { color: var(--muted); }
+  .prop-grid input, .prop-grid select { width: 100%; padding: 4px 6px; font-size: 11px; }
+  .prop-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .prop-actions button { flex: 1; }
+  /* Workflow buttons are a fixed block above the point list: they never
+     overlay or cover the trace point UI below them. */
+  .prop-actions.sticky { margin: 8px 0 2px; padding: 6px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    flex-wrap: wrap; }
+  .prop-actions.sticky button { flex: 1 1 auto; white-space: nowrap; font-size: 11px; padding: 5px 3px; }
+  /* 中继点贴线：常驻在轨迹工具条里（不依赖曲线端点是否已选），打开时整块变绿 */
+  #curveLockBtn.lockbtn.active { background: #2f7d55; border-color: #55c98a; color: #eafff2; font-weight: 600; }
+  #traceSetBtn { background: #23405e; border-color: #4a86c8; color: #d8ecff; }
+  #traceFillBtn { background: #2c4a35; border-color: #5fa878; color: #ddf5e4; }
+  .trace-editor { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .trace-editor h3 { margin: 0 0 6px; font-size: 11px; color: var(--text); }
+  .trace-editor .hint { font-size: 10px; color: var(--muted); line-height: 1.5; margin-bottom: 6px; }
+  .trace-list { max-height: 168px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .trace-row { display: grid; grid-template-columns: 26px 1fr 1fr 1fr 20px 20px 20px; gap: 3px;
+    align-items: center; padding: 3px 5px; font-size: 10px; border-bottom: 1px solid var(--line); }
+  .trace-row:last-child { border-bottom: 0; }
+  .trace-row.active { background: rgba(95,214,255,.14); }
+  .trace-row .ctrl { color: #ffd15c; font-weight: 700; }
+  .trace-row label { color: var(--muted); }
+  .trace-row input { width: 100%; padding: 2px 3px; font-size: 10px; }
+  .trace-row button { padding: 2px 0; font-size: 10px; }
+  .trace-row button.curve-end { color: var(--muted); }
+  .trace-row button.curve-end.on { background: #2c5a7a; color: #fff; border-color: #5fa8d8; font-weight: 700; }
+  #detail { font-size: 11px; line-height: 1.7; min-height: 96px; color: var(--muted); }
+  #detail .row { display: flex; justify-content: space-between; gap: 8px; }
+  #detail .row span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+  /* 谱面编辑区按钮整体调大，便于点击 */
+  .edit-pane .toolbar button, .edit-pane .toolbar select {
+    font-size: 14px; padding: 9px 14px; min-height: 38px; border-radius: 8px;
+  }
+  .edit-pane .toolbar label { font-size: 13px; }
+  .edit-pane .toolbar .hand-btn { min-width: 40px; text-align: center; }
+  .prop-actions button { font-size: 13px; padding: 8px 10px; }
+  .type-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .type-toolbar b { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 9px 13px; font-size: 13px; min-height: 36px; cursor: pointer; user-select: none; }
+  .legend span:hover { border-color: var(--accent); }
+  .legend span.active { outline: 2px solid var(--accent); background: #2a3d5c; color: #fff; }
+  .legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .timeline-wrap {
+    margin: 0 18px 12px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px 4px;
+  }
+  .timeline-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+  .timeline-head span { font-size: 11px; color: var(--muted); }
+  #timeline { display: block; width: 100%; height: 206px; cursor: crosshair; }
+  .controls {
+    display: flex; align-items: center; gap: 10px; padding: 0 18px 16px; flex-wrap: wrap;
+  }
+  #seek { flex: 1; min-width: 180px; accent-color: var(--accent); }
+  .time-label { font-variant-numeric: tabular-nums; min-width: 112px; text-align: right; color: var(--muted); font-size: 12px; }
+  .status { font-size: 11px; color: var(--muted); }
+  .status.err { color: #ff8fb4; }
+
+  /* 未选择歌曲文件夹时的强提示条 + 按钮高亮 */
+  .needroot {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 9px 18px; font-size: 12.5px;
+    background: linear-gradient(90deg, #3a2410, #2a1a0c 60%, #1c1410);
+    border-bottom: 1px solid #7a4a12; color: #ffd9a3;
+  }
+  .needroot[hidden] { display: none; }
+  .needroot b { color: #ffb454; font-size: 13px; }
+  .needroot code {
+    background: #1a1206; border: 1px solid #6b420f; border-radius: 4px;
+    padding: 1px 6px; color: #ffd9a3; font-family: Consolas, monospace;
+  }
+  .needroot .nr-btn {
+    margin-left: auto; background: #ffb454; color: #201203; border: 1px solid #ffb454;
+    font-weight: 700; padding: 5px 14px; border-radius: 6px; cursor: pointer;
+  }
+  .needroot .nr-btn:hover { background: #ffc978; }
+  @keyframes nrPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,180,84,.55); border-color: #ffb454; }
+    50% { box-shadow: 0 0 0 6px rgba(255,180,84,0); border-color: #ffd9a3; }
+  }
+  button.attention {
+    animation: nrPulse 1.4s ease-in-out infinite;
+    background: #3a2410; color: #ffd9a3; border-color: #ffb454; font-weight: 600;
+  }
+  button.locked { opacity: .45; cursor: not-allowed; }
+  button.locked:hover { border-color: var(--line); color: inherit; }
+  .tip { font-size: 10px; color: var(--muted); margin-top: 5px; }
+  /* editable song-info fields + save indicator */
+  .editable { cursor: pointer; border-bottom: 1px dashed transparent; }
+  .editable:hover { border-bottom-color: var(--accent); }
+  .editable.editing { outline: 1px solid var(--accent); background: var(--panel2);
+    border-radius: 3px; padding: 0 3px; cursor: text; }
+  .song-cover { cursor: pointer; }
+  .song-cover.missing { display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: var(--muted); text-align: center; }
+  .edit-hint { font-size: 10px; color: var(--muted); margin: 4px 0 0; line-height: 1.5; }
+  /* modal dialogs */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.66);
+    display: flex; align-items: center; justify-content: center; z-index: 60; }
+  /* `hidden` must win over display:flex/grid rules above, otherwise the
+     backdrop is always visible and blocks the whole editor on first load,
+     and other hidden panes (cover placeholder, trace editor, ...) leak. */
+  [hidden] { display: none !important; }
+  .modal { width: min(600px, 94vw); max-height: 88vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  .modal h2 { margin: 0 0 14px; font-size: 15px; color: var(--text); }
+  .modal p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .form-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px;
+    align-items: center; margin-bottom: 10px; }
+  .form-row > label { font-size: 12px; color: var(--muted); }
+  .form-row input[type=text], .form-row input[type=number], .form-row select { width: 100%; }
+  .form-file { display: flex; align-items: center; gap: 8px; }
+  .form-file .fname { font-size: 11px; color: var(--muted); overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .diff-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .diff-cell { background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px; text-align: center; font-size: 11px; }
+  .diff-cell input[type=number] { width: 100%; margin-top: 4px; padding: 3px 4px; }
+  /* single-difficulty picker (radio-like buttons) used by the new-song dialog */
+  .diff-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .diff-pick label { cursor: pointer; padding: 6px 10px; border-radius: 6px;
+    background: var(--panel2); border: 1px solid var(--line); font-size: 11px; }
+  .diff-pick label.active { background: #2a3d5c; border-color: var(--accent); color: #fff; }
+  .diff-pick input { display: none; }
+  .diff-lvl { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .diff-lvl input { width: 70px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .modal-actions button { min-width: 86px; }
+  /* 防误触：整页文字默认不可选中；仅输入控件内允许选中复制 */
+  html, body, #app, .layout, .side, aside, section, div, span, h1, h2, h3, p, b, label, button, li, td, th {
+    -webkit-user-select: none; user-select: none;
+  }
+  input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text; user-select: text;
+  }
+  .hl-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .hl-type-grid .form-row { grid-template-columns: 116px 1fr; margin-bottom: 7px; }
+  .hl-type-grid .form-row > label { font-size: 11px; }
+  .hl-type-grid .form-row > button { min-width: 0 !important; padding: 5px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tetote 谱面编辑器 <small id="vrmBuild" class="vbuild" title="预览脚本版本：排查「改了没反应」时先确认浏览器跑的是这一版">v-</small></h1>
+  <label>曲目 <input type="text" id="songFilter" placeholder="搜索曲名/ID" style="width:110px"></label>
+  <label>歌曲 <select id="chartSel" style="max-width:240px" title="选择歌曲；难度请用右侧下拉单独选择"></select></label>
+  <label>难度 <select id="diffSel" style="max-width:170px" title="切换当前歌曲的难度；没有该难度时会提示是否新建"></select></label>
+  <button id="delDiffBtn" class="danger" hidden title="删除当前自定义歌曲的当前难度（含谱面文件）">删除难度</button>
+  <label>配色 <select id="colorSel"></select></label>
+  <div class="sep"></div>
+  <label>音乐 <input type="checkbox" id="musicOn" checked></label>
+  <span class="status" id="musicLabel" title="当前谱面文件夹中的音乐" style="max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span>
+  <label>音效 <input type="checkbox" id="seOn" checked></label>
+  <label>音量 <input type="range" id="volume" min="0" max="100" value="70" style="width:70px"></label>
+  <button id="newSongBtn" title="新建一首自定义歌曲（需要 start_editor.bat 启动的本地服务）">＋ 新建歌曲</button>
+  <button id="songsRootBtn" title="选择自定义歌曲文件夹（游戏里的 BepInEx/plugins/CustomSong/songs）">歌曲文件夹</button>
+  <button id="importChartBtn" title="导入谱面 JSON">导入谱面</button>
+  <button id="importMusicBtn" title="为当前自制歌曲选择音乐文件；会同时写入 music.mp3 与 preview.mp3">选择歌曲文件</button>
+  <button id="importVideoBtn" title="选择视频显示在预览区内">导入视频</button>
+  <button id="importVrmBtn" title="导入 .vrm/.glb/.gltf 模型，显示在预览区">导入VRM</button>
+  <button id="importVrmMotionBtn" title="导入动作文件（.anim/.vmd/.bvh/.glb/.gltf/.json）并在预览区播放">导入动作文件</button>
+  <div class="spacer"></div>
+  <button id="undoBtn" title="Ctrl+Z">撤销</button>
+  <button id="redoBtn" title="Ctrl+Y">重做</button>
+  <button id="saveBtn" title="保存歌曲信息与谱面到自定义歌曲文件夹（需要本地服务）">保存</button>
+  <button id="exportBtn" class="primary">导出 JSON</button>
+  <input type="file" id="chartFile" accept=".json,application/json" multiple hidden>
+  <input type="file" id="musicFile" accept=".mp3,.wav,.ogg,audio/*" hidden>
+  <input type="file" id="videoFile" accept="video/*" hidden>
+  <input type="file" id="vrmFile" accept=".vrm,.glb,.gltf,model/gltf-binary" hidden>
+  <input type="file" id="vrmMotionFile" accept=".anim,.vmd,.bvh,.json,.glb,.gltf" hidden>
+  <input type="file" id="newMusicFile" accept=".mp3,.wav,.ogg,audio/*" hidden>
+  <input type="file" id="newJacketFile" accept="image/*" hidden>
+  <input type="file" id="editJacketFile" accept="image/*" hidden>
+  <input type="file" id="ssFileMusic" accept=".mp3,.wav,.ogg,audio/*" hidden>
+  <input type="file" id="ssFileJacket" accept="image/*" hidden>
+  <input type="file" id="ssFileMotion" accept=".anim,.vmd,.bvh,.json,.glb,.gltf" hidden>
+</header>
+
+<div class="needroot" id="needRootBar" hidden>
+  <b>① 还没有选择歌曲文件夹：新建 / 保存歌曲已锁定</b>
+  <span>点右边按钮，选择游戏目录里的
+    <code id="needRootPath">BepInEx\plugins\CustomSong\songs</code>
+    （和 <code>Vision.exe</code> 同一层的那个文件夹里）</span>
+  <button class="nr-btn" id="needRootPick">选择文件夹</button>
+</div>
+
+<div class="video-toolbar off" id="videoControls">
+  <b>视频</b>
+  <label>缩放 <input type="range" id="videoScale" min="0.5" max="2.5" step="0.05" value="1"><span class="vnum" id="videoScaleNum">1.00</span></label>
+  <label>左右 <input type="range" id="videoX" min="-1" max="1" step="0.01" value="0"><span class="vnum" id="videoXNum">0.00</span></label>
+  <label>上下 <input type="range" id="videoY" min="-1" max="1" step="0.01" value="0"><span class="vnum" id="videoYNum">0.00</span></label>
+  <label>透明度 <input type="range" id="videoOpacity" min="0" max="1" step="0.05" value="1"><span class="vnum" id="videoOpacityNum">1.00</span></label>
+  <label title="视频时间 = 谱面时间 + 延迟。画面比音乐慢就填正数，画面快就填负数">延迟 <input type="range" id="videoDelay" min="-60" max="60" step="0.05" value="0"><input type="number" id="videoDelayNum" min="-600" max="600" step="0.05" value="0">s</label>
+  <label><input type="checkbox" id="videoMute" checked> 静音</label>
+  <button id="videoReset">重置</button>
+  <span id="videoName"></span>
+  <span class="vstatus" id="videoStatus"></span>
+</div>
+
+<div class="vrm-toolbar off" id="vrmControls">
+  <b>VRM</b>
+  <label>缩放 <input type="range" id="vrmScale" min="0.1" max="3" step="0.01" value="1"><span class="vnum" id="vrmScaleNum">1.00</span></label>
+  <label>左右 <input type="range" id="vrmX" min="-3" max="3" step="0.01" value="0"><span class="vnum" id="vrmXNum">0.00</span></label>
+  <label>前后 <input type="range" id="vrmZ" min="-3" max="3" step="0.01" value="0"><span class="vnum" id="vrmZNum">0.00</span></label>
+  <label>上下 <input type="range" id="vrmY" min="-3" max="3" step="0.01" value="0"><span class="vnum" id="vrmYNum">0.00</span></label>
+  <label title="只锁定舞蹈带来的前后(Z)走位，左右(X)照常"><input type="checkbox" id="vrmLockFB"> 锁定前后走位</label>
+  <label title="对面视角：游戏里模型面向玩家，所以动作要左右镜像。模型本身不翻转、贴图不变，只把左右手/脚的动作互换，note 位置才能和屏幕上的手对上。默认开启"><input type="checkbox" id="vrmMirror" checked> 动作左右镜像</label>
+  <label title="前后走位幅度倍数：0.5=减半，1=原样，2=加倍">走位倍数 <input type="range" id="vrmFbTravel" min="0" max="3" step="0.05" value="1"><span class="vnum" id="vrmFbTravelNum">1.00</span></label>
+  <label title="动作时间 = 谱面时间 + 延迟">动作延迟 <input type="number" id="vrmDelay" min="-60" max="60" step="0.05" value="0">s</label>
+  <label><input type="checkbox" id="vrmPlay" checked> 播放</label>
+  <button id="vrmReset">重置</button>
+  <button id="vrmSavePreset" title="把当前模型/动作/缩放/位置/延迟写入 info.json，下次打开自动恢复">保存参数</button>
+  <span id="vrmName"></span>
+  <span class="vstatus" id="vrmStatus"></span>
+</div>
+
+<div class="ref-toolbar off" id="refControls">
+  <button id="refToggleBtn" title="开关模型高度参考图（在模型下方、音符下）">显示参考图</button>
+  <label>透明度 <input type="range" id="refOpacity" min="0" max="1" step="0.01" value="0.5"><span class="vnum" id="refOpacityNum">0.50</span></label>
+  <span>游戏截图作模型高度参考，位于模型下方</span>
+</div>
+
+<div class="layout">
+  <div class="phone">
+    <div class="viewport-bar">
+      <button id="viewModeBtn" class="view-mode-btn" title="切换编辑舞台比例：9:16 竖屏 / 16:9 宽屏。宽屏超出原 9:16 的区域也可放 note，需在游戏中按 F1 切到 16:9 游玩">▭ 9:16 竖屏（点击切 16:9 宽屏）</button>
+      <span>宽屏左右扩展区也能放 note</span>
+    </div>
+    <div class="stage-wrap" id="stageWrap">
+      <video id="stageVideo" playsinline preload="auto" muted></video>
+      <canvas id="vrmCanvas"></canvas>
+      <img id="refImage" src="ref_height.jpg" alt="模型高度参考图">
+      <canvas id="stage"></canvas>
+      <div class="stage-overlay">
+        <div><b id="stageRatioLabel">9:16 舞台</b></div>
+        <div id="stageMeta">—</div>
+      </div>
+    </div>
+    <div class="phone-meta">
+      <span>拖动音符改坐标 · 添加工具点击放置</span>
+      <button id="triggerModeBtn" title="触发时刻核对：只显示当前时刻真正触发的音符（含其轨迹），不显示下落动画中的音符，无渐变效果">● 触发时刻核对</button>
+      <label title="音符逼近时间：倍率以 x1 = 5 拍为基准，实际秒数随当前 BPM 变化">流速 <select id="flowSel" style="padding:2px 4px;font-size:11px">
+        <optgroup label="倍率">
+          <option value="0.2">x0.2</option><option value="0.5">x0.5</option>
+          <option value="1" selected>x1</option><option value="2">x2</option>
+          <option value="4">x4</option>
+        </optgroup>
+        <optgroup label="拍数">
+          <option value="b3">3 拍</option><option value="b4">4 拍</option>
+          <option value="b5">5 拍</option><option value="b6">6 拍</option><option value="b8">8 拍</option>
+        </optgroup>
+      </select></label>
+    </div>
+  </div>
+  <aside class="side">
+    <section class="pane song-pane">
+      <h2>歌曲信息<button type="button" id="songCfgBtn" class="pane-cfg" title="编辑歌曲信息：歌曲 / 封面 / 难度 / 动作文件">⚙ 设置</button></h2>
+      <div class="song-info">
+        <img class="song-cover" id="coverImg" alt="" hidden title="点击更换封面">
+        <div class="song-cover missing" id="coverPlaceholder" hidden>点击<br>选择封面</div>
+        <div class="song-text">
+          <div class="song-title editable" id="sTitle" title="点击修改歌曲名（作用于该曲全部难度）">—</div>
+          <div class="song-artist editable" id="sArtist" title="点击修改艺术家（作用于该曲全部难度）"></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><div class="v" id="sNotes">0</div><div class="k">音符数</div></div>
+          <div class="stat"><div class="v editable" id="sBpm" title="点击修改 BPM（作用于该曲全部难度）">—</div><div class="k">BPM</div></div>
+          <div class="stat"><div class="v editable" id="sLevel" title="点击修改等级（只作用于当前难度）">—</div><div class="k">等级</div></div>
+          <div class="stat"><div class="v" id="sDur">—</div><div class="k">时长</div></div>
+        </div>
+      </div>
+      <div class="motion-row">
+        <button type="button" id="motionBtn" title="为这首自定义曲指定舞蹈动作：复用游戏内置的 Timeline（AssetBundles/timelines）。不改则跟随模板曲">动作：跟随模板曲</button>
+      </div>
+      <p class="edit-hint" id="songEditHint">点击封面 / 歌名 / 艺术家 / BPM 即可修改（歌名等作用于全部难度，等级只改当前难度）。修改后点「保存」写入自定义歌曲文件夹。</p>
+    </section>
+
+    <section class="pane edit-pane">
+      <h2>谱面编辑</h2>
+      <div class="toolbar">
+        <label>工具</label>
+        <button id="toolSelect" class="active">选择</button>
+        <button id="toolAdd">添加</button>
+        <button id="toolErase">擦除</button>
+        <div class="sep"></div>
+        <!-- 音符类型下拉已按需求移除；保留隐藏 select 供快捷键与图例同步使用 -->
+        <select id="typeSel" hidden aria-hidden="true"></select>
+        <label>手</label>
+        <button id="handLeft" class="hand-btn active" title="添加玩家左手音符（Tab 切换；模型用哪只手演由镜像决定）">左手</button>
+        <button id="handRight" class="hand-btn" title="添加玩家右手音符（Tab 切换；模型用哪只手演由镜像决定）">右手</button>
+        <label>轨道 <select id="trackSel"></select></label>
+      </div>
+      <div class="type-toolbar">
+        <b>音符类型（点击选用）</b>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="model-place" id="modelPlaceRow">
+        <span class="mphint" id="modelPlaceHint">开启后可用模型手部落音符</span>
+        <span class="mp-ctl">
+          <button id="modelPlaceBtn" class="mode-toggle" title="点一下开启：之后点上面的音符类型，会直接按模型对应手部在当前播放头时刻的位置落一个音符（再点一下关闭）">✋ 模型手部放置：关</button>
+          <label title="水平偏移，舞台归一化单位：0.01 ≈ 舞台宽度的 1%（9:16 下约 3.6px），正数向右">偏移 X
+            <input type="number" id="handOffX" step="0.01" value="0"></label>
+          <label title="垂直偏移，正数向下、负数向上；与 X 同单位">Y
+            <input type="number" id="handOffY" step="0.01" value="0"></label>
+          <label title="Trace 采样手部轨迹的时间步长（秒）。越小越贴合手部动作，轨迹点也越多；1/30 ≈ 0.033">采样步长
+            <input type="number" id="handStep" step="0.005" min="0.005" max="0.2" value="0.033"></label>
+        </span>
+      </div>
+      <div class="ops-canvas" id="opsCanvas">
+        <button id="copyBtn" title="复制选中音符 (Ctrl+C)">复制</button>
+        <button id="cutBtn" title="剪切选中音符 (Ctrl+X)">剪切</button>
+        <button id="pasteBtn" title="粘贴到游标处 (Ctrl+V)">粘贴</button>
+        <button id="mirrorBtn" title="左右镜像选中音符 (M)">镜像</button>
+        <button id="deleteBtn" class="danger" title="删除选中 (Del)">删除</button>
+        <button id="settingsBtn" title="快捷键设置">快捷键</button>
+      </div>
+    </section>
+
+    <section class="pane prop-pane">
+      <h2>选中音符属性</h2>
+      <div class="columns">
+        <div>
+          <div class="prop-grid" id="propGrid">
+            <label>类型</label><select id="pType"></select>
+            <label>时间</label><input type="number" id="pTime" step="0.01">
+            <label>长度</label><input type="number" id="pLen" step="0.01">
+            <label>轨道</label><input type="number" id="pTrack" step="1" min="0" max="10">
+            <label>手别（玩家）</label><select id="pHand"><option value="0">左手</option><option value="1">右手</option></select>
+            <label>X</label><input type="number" id="pX" step="0.01">
+            <label>Y</label><input type="number" id="pY" step="0.01">
+            <label>方向°</label><input type="number" id="pDir" step="1">
+            <label>半径</label><input type="number" id="pRad" step="1">
+          </div>
+        </div>
+        <div class="trace-column">
+          <div class="prop-actions sticky" id="curveBar" hidden>
+            <label title="先把两个轨迹点设为曲线起点 A / 终点 B，再调曲率。范围 ±300：100≈弯曲 0.25 倍弦长，300≈0.75 倍（预览绿虚线 = 将会写入的曲线）">曲率</label>
+            <input type="range" id="curveAmount" min="-300" max="300" value="0" style="width:130px">
+            <span id="curveVal">0</span>
+            <button id="curveMakeBtn" title="记录 A→B 之间的曲线段；两端之间的中继点不会删除，而是被移动到曲线上贴合；之后点「沿路径补齐」才生成 60FPS 采样">两点曲线化</button>
+          </div>
+          <div class="prop-actions sticky" id="traceSticky" hidden>
+            <button id="traceSetBtn" title="把选中音符（或选中的轨迹点）的时间设为当前播放头时刻">设为当前时间</button>
+            <button id="holdEndBtn" title="把当前播放头时刻设为 Hold 的结束时间。按住直线修饰键（默认 Ctrl）点击则不沿手部曲线采样，首尾两点直接连线" hidden>设为结束时间</button>
+            <button id="traceStraightBtn" title="把当前播放头时刻设为结束时间，并把首尾两点直接连线（不走手部采样曲线）；等价于按住直线修饰键点「设为结束时间」" hidden>直线连线</button>
+            <button id="traceSmoothBtn" title="按容差简化当前轨迹：去掉影响很小的抖动/轻微弯曲，保留主要拐点。可 Ctrl+Z 撤销" hidden>优化曲线</button>
+            <label id="traceSmoothLabel" title="容差按屏幕高度百分比计算：越大去掉的弯曲越多，0.5% 很保守、2% 明显拉直" hidden>容差<input type="number" id="traceSmoothTol" value="1.2" min="0" max="20" step="0.2" style="width:56px">%</label>
+            <button id="traceAddRelayBtn" title="在当前播放头时间处，按轨迹当前位置添加一个中继点并选中">＋ 在当前时间添加点</button>
+            <button id="traceFillBtn" title="把整条曲线变成可逐点编辑的中继点：手部轨迹模式（曲线只有首尾两个点）下会把采样点烘焙成中继点，曲线形状不变；普通轨迹则按 1/60 秒沿路径补齐">沿路径补齐</button>
+            <button id="curveLockBtn" class="lockbtn" title="开启后（绿色）：已曲线化那一段里的中继点只能贴着曲线滑动，曲线不会被拖成折线；关闭后：拖动会把这段弯曲转成折线，点可自由移动。偏好会被记住">中继点贴线</button>
+            <button id="traceClearRelayBtn" class="danger" title="删除所有中继点，只保留头部与尾部两个点">清除中继点</button>
+          </div>
+          <div class="trace-editor" id="traceEditor" hidden>
+            <h3>滑动轨迹点 <span id="traceCount"></span></h3>
+            <div class="hint" id="traceHpNote" hidden style="margin:2px 0 6px;padding:4px 6px;border-radius:4px;background:var(--panel2);border:1px solid var(--line)"></div>
+            <div class="hint" id="traceHint"><b>选曲线两端：按住 Ctrl（Mac 为 ⌘）依次点击两个轨迹点</b> —— 第一次点的是起点 A，第二次是终点 B，再点一次取消；也可以点列表里每行的 A / B 按钮。<br><b>调曲率会实时预览</b>（绿色虚线 + 曲率数值，范围 ±300%，不写入谱面）；点「两点曲线化」只记录这一段弯曲，<b>不会插入也不会删除中继点</b> —— 两端之间的中继点会被移动到曲线上贴合；最后点「沿路径补齐」才按游戏 60FPS 生成采样点。<br>其它：★ = 控制点；拖动轨迹点可在预览区移动（按住 Shift 拖动会与上一点的 X 或 Y 轴对齐）；<b>点「中继点贴线」按钮（按钮变绿）后</b>，已曲线化那一段里的中继点只能贴着曲线滑动，曲线不会被拖成折线；「设为当前时间」改所选点的时间；「设为结束时间」把播放头时刻当终点——开着「模型手部放置」时按这只手的运动轨迹画出整条曲线（只留首尾两个中继点，舞台不会被几十个采样点铺满，点「沿路径补齐」才把曲线变成可逐点调速度的中继点）；<b>按住 Ctrl（可在「快捷键」里换成 Shift / Alt）+ 结束时间键</b>，或点「直线连线」，则不采样手部曲线，<b>首尾两点直接连线</b>；曲线有轻微抖动时点<b>「优化曲线」</b>按右侧容差（屏幕高度百分比，越大拉得越直）删掉不重要的点、保留主要拐点，可 Ctrl+Z 撤销；「在当前时间添加点」按播放头时刻取轨迹当前位置；「沿路径补齐」会把<b>整条</b>轨迹（首点到末点）按 1/60 秒补齐；「清除中继点」只保留头部与尾部两个点。</div>
+            <div class="trace-list" id="traceList"></div>
+          </div>
+          <div class="prop-actions" id="traceAddRow" hidden>
+            <button id="traceAddBtn">＋ 添加点</button><button id="traceDelBtn">删除点</button>
+          </div>
+          <div id="detail" hidden>点击音符选中</div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<div class="timeline-wrap">
+  <div class="timeline-head">
+    <span>11 轨时间轴 · 点击选中音符/轨迹点并定位 · 中键拖动平移时间轴 · 添加请用上方「添加」工具点击放置</span>
+    <label title="同时作用于谱面时间、音乐与视频播放速率">播放速度 <select id="speedSel" style="padding:2px 5px;font-size:11px">
+      <option value="0.2">0.2x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option><option value="2">2x</option>
+      <option value="4">4x</option><option value="8">8x</option>
+    </select></label>
+    <label><input type="checkbox" id="snapOn" checked> 吸附</label>
+    <label>小节 <select id="snapDiv" title="以 4/4 小节为单位的分数：1/4 小节 = 1 拍。决定吸附步长与时间轴小节线密度">
+      <option value="1">1 小节</option><option value="2">1/2 小节</option>
+      <option value="4">1/4 小节</option><option value="8" selected>1/8 小节</option>
+      <option value="12">1/12 小节</option><option value="16">1/16 小节</option>
+      <option value="24">1/24 小节</option><option value="32">1/32 小节</option>
+      <option value="48">1/48 小节</option><option value="64">1/64 小节</option>
+    </select></label>
+    <span id="barInfo" title="当前小节划分对应的吸附步长"></span>
+    <label>缩放 <select id="tlZoom" title="放大时间轴，播放头超出视野时自动跟随">
+      <option value="1" selected>1x（全曲）</option><option value="2">2x</option>
+      <option value="4">4x</option><option value="8">8x</option><option value="16">16x</option>
+    </select></label>
+    <label><input type="checkbox" id="showGrid" checked> 节拍网格</label>
+    <label title="把音乐波形覆盖绘制到时间轴上"><input type="checkbox" id="waveform" checked> 波形</label>
+    <label title="音频相对谱面的偏移秒数；只移动音乐与波形，不移动音符。正数=音乐延后（波形右移），负数=音乐提前">音频偏移
+      <input type="number" id="audioOffset" step="0.01" value="0" style="width:62px">s
+    </label>
+    <button id="audioOffsetApply" title="应用音频偏移：调整音乐播放与波形位置，保存后游戏内生效">应用偏移</button>
+    <span class="status" id="status"></span>
+  </div>
+  <canvas id="timeline"></canvas>
+</div>
+
+<div class="controls">
+  <button class="primary" id="playBtn" style="min-width:78px">播放</button>
+  <button id="stepBack">◀ 1s</button>
+  <button id="stepFwd">1s ▶</button>
+  <input type="range" id="seek" min="0" max="100" step="0.001" value="0">
+  <div class="time-label" id="timeLabel">0.00 / 0.00 s</div>
+  <button id="resetBtn">回到开头</button>
+</div>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal">
+    <h2 id="modalTitle"></h2>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script src="data/charts.js"></script>
+<script src="data/library.js"></script>
+<script src="data/waveforms.js"></script>
+<script src="app.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/"
+  }
+}
+</script>
+<script>
+// 看门狗（普通脚本，模块挂了它照样跑）：4 秒后版本格还是 "v-" 就说明
+// vrm-preview.js 根本没执行——要么浏览器拿了旧缓存，要么被扩展拦了。
+// 这时候点「动作左右镜像」当然毫无反应，先按 Ctrl+Shift+R 硬刷新。
+var __tetoteModuleError = '';
+window.addEventListener('error', function (e) {
+  if (!e) return;
+  if (e.message) { __tetoteModuleError = e.message; return; }
+  var t = e.target;
+  if (t && t.tagName === 'SCRIPT' && t.src) __tetoteModuleError = '脚本加载失败 ' + t.src;
+}, true);
+window.addEventListener('unhandledrejection', function (e) {
+  try { __tetoteModuleError = String(e.reason && (e.reason.message || e.reason)); } catch (_) {}
+});
+setTimeout(function () {
+  var b = document.getElementById('vrmBuild');
+  if (!b || b.textContent !== 'v-') return;
+  b.classList.add('stale');
+  b.textContent = '脚本未加载';
+  b.title = 'vrm-preview.js 没有执行：浏览器可能还在用旧缓存，或扩展拦了模块脚本。\n请按 Ctrl+Shift+R 强制刷新；仍不行就用另一个浏览器打开。'
+    + (__tetoteModuleError ? ('\n错误信息：' + __tetoteModuleError) : '');
+}, 4000);
+</script>
+<script type="module" src="./vrm-preview.js?v=1227-1535"></script>
+</body>
+</html>

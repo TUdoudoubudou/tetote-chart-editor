@@ -1,0 +1,280 @@
+{
+  "colors": [
+    "pink",
+    "lightblue",
+    "green",
+    "orange",
+    "yellow",
+    "blue",
+    "purple",
+    "red"
+  ],
+  "sets": {
+    "hitmarker/pink": {
+      "body": "hitmarker_pink_body.png",
+      "outline": "hitmarker_pink_outline.png"
+    },
+    "hitmarker/lightblue": {
+      "outline": "hitmarker_lightblue_outline.png",
+      "body": "hitmarker_lightblue_body.png"
+    },
+    "hitmarker/green": {
+      "outline": "hitmarker_green_outline.png",
+      "body": "hitmarker_green_body.png"
+    },
+    "hitmarker/orange": {
+      "body": "hitmarker_orange_body.png",
+      "outline": "hitmarker_orange_outline.png"
+    },
+    "hitmarker/yellow": {
+      "body": "hitmarker_yellow_body.png",
+      "outline": "hitmarker_yellow_outline.png"
+    },
+    "hitmarker/blue": {
+      "body": "hitmarker_blue_body.png",
+      "outline": "hitmarker_blue_outline.png"
+    },
+    "hitmarker/purple": {
+      "body": "hitmarker_purple_body.png",
+      "outline": "hitmarker_purple_outline.png"
+    },
+    "hitmarker/red": {
+      "body": "hitmarker_red_body.png",
+      "outline": "hitmarker_red_outline.png"
+    },
+    "holdmarker/pink": {
+      "top": "holdmarker_pink_top.png",
+      "body": "holdmarker_pink_body.png",
+      "outline": "holdmarker_pink_outline.png"
+    },
+    "holdmarker/lightblue": {
+      "body": "holdmarker_lightblue_body.png",
+      "outline": "holdmarker_lightblue_outline.png",
+      "top": "holdmarker_lightblue_top.png"
+    },
+    "holdmarker/green": {
+      "top": "holdmarker_green_top.png",
+      "outline": "holdmarker_green_outline.png",
+      "body": "holdmarker_green_body.png"
+    },
+    "holdmarker/orange": {
+      "top": "holdmarker_orange_top.png",
+      "body": "holdmarker_orange_body.png",
+      "outline": "holdmarker_orange_outline.png"
+    },
+    "holdmarker/yellow": {
+      "outline": "holdmarker_yellow_outline.png",
+      "body": "holdmarker_yellow_body.png",
+      "top": "holdmarker_yellow_top.png"
+    },
+    "holdmarker/blue": {
+      "outline": "holdmarker_blue_outline.png",
+      "body": "holdmarker_blue_body.png",
+      "top": "holdmarker_blue_top.png"
+    },
+    "holdmarker/purple": {
+      "top": "holdmarker_purple_top.png",
+      "body": "holdmarker_purple_body.png",
+      "outline": "holdmarker_purple_outline.png"
+    },
+    "holdmarker/red": {
+      "top": "holdmarker_red_top.png",
+      "body": "holdmarker_red_body.png",
+      "outline": "holdmarker_red_outline.png"
+    },
+    "slashmarker/pink": {
+      "body": "slashmarker_pink_body.png",
+      "outline": "slashmarker_pink_outline.png"
+    },
+    "slashmarker/lightblue": {
+      "body": "slashmarker_lightblue_body.png",
+      "outline": "slashmarker_lightblue_outline.png"
+    },
+    "slashmarker/green": {
+      "body": "slashmarker_green_body.png",
+      "outline": "slashmarker_green_outline.png"
+    },
+    "slashmarker/orange": {
+      "outline": "slashmarker_orange_outline.png",
+      "body": "slashmarker_orange_body.png"
+    },
+    "slashmarker/yellow": {
+      "outline": "slashmarker_yellow_outline.png",
+      "body": "slashmarker_yellow_body.png"
+    },
+    "slashmarker/blue": {
+      "outline": "slashmarker_blue_outline.png",
+      "body": "slashmarker_blue_body.png"
+    },
+    "slashmarker/purple": {
+      "body": "slashmarker_purple_body.png",
+      "outline": "slashmarker_purple_outline.png"
+    },
+    "slashmarker/red": {
+      "body": "slashmarker_red_body.png",
+      "outline": "slashmarker_red_outline.png"
+    },
+    "specialslashmarker/pink": {
+      "outline": "specialslashmarker_pink_outline.png",
+      "body": "specialslashmarker_pink_body.png"
+    },
+    "specialslashmarker/lightblue": {
+      "outline": "specialslashmarker_lightblue_outline.png",
+      "body": "specialslashmarker_lightblue_body.png"
+    },
+    "specialslashmarker/green": {
+      "body": "specialslashmarker_green_body.png",
+      "outline": "specialslashmarker_green_outline.png"
+    },
+    "specialslashmarker/orange": {
+      "body": "specialslashmarker_orange_body.png",
+      "outline": "specialslashmarker_orange_outline.png"
+    },
+    "specialslashmarker/yellow": {
+      "body": "specialslashmarker_yellow_body.png",
+      "outline": "specialslashmarker_yellow_outline.png"
+    },
+    "specialslashmarker/blue": {
+      "body": "specialslashmarker_blue_body.png",
+      "outline": "specialslashmarker_blue_outline.png"
+    },
+    "specialslashmarker/purple": {
+      "body": "specialslashmarker_purple_body.png",
+      "outline": "specialslashmarker_purple_outline.png"
+    },
+    "specialslashmarker/red": {
+      "outline": "specialslashmarker_red_outline.png",
+      "body": "specialslashmarker_red_body.png"
+    },
+    "specialslashmarker_pose/pink": {
+      "outline": "specialslashmarker_pose_pink_outline.png",
+      "body": "specialslashmarker_pose_pink_body.png"
+    },
+    "specialslashmarker_pose/lightblue": {
+      "outline": "specialslashmarker_pose_lightblue_outline.png",
+      "body": "specialslashmarker_pose_lightblue_body.png"
+    },
+    "specialslashmarker_pose/green": {
+      "body": "specialslashmarker_pose_green_body.png",
+      "outline": "specialslashmarker_pose_green_outline.png"
+    },
+    "specialslashmarker_pose/orange": {
+      "body": "specialslashmarker_pose_orange_body.png",
+      "outline": "specialslashmarker_pose_orange_outline.png"
+    },
+    "specialslashmarker_pose/yellow": {
+      "body": "specialslashmarker_pose_yellow_body.png",
+      "outline": "specialslashmarker_pose_yellow_outline.png"
+    },
+    "specialslashmarker_pose/blue": {
+      "body": "specialslashmarker_pose_blue_body.png",
+      "outline": "specialslashmarker_pose_blue_outline.png"
+    },
+    "specialslashmarker_pose/purple": {
+      "body": "specialslashmarker_pose_purple_body.png",
+      "outline": "specialslashmarker_pose_purple_outline.png"
+    },
+    "specialslashmarker_pose/red": {
+      "outline": "specialslashmarker_pose_red_outline.png",
+      "body": "specialslashmarker_pose_red_body.png"
+    },
+    "tracemarker/pink": {
+      "body": "tracemarker_pink_body.png",
+      "arrow": "tracemarker_pink_arrow.png"
+    },
+    "tracemarker/lightblue": {
+      "arrow": "tracemarker_lightblue_arrow.png",
+      "body": "tracemarker_lightblue_body.png"
+    },
+    "tracemarker/green": {
+      "arrow": "tracemarker_green_arrow.png",
+      "body": "tracemarker_green_body.png"
+    },
+    "tracemarker/orange": {
+      "arrow": "tracemarker_orange_arrow.png",
+      "body": "tracemarker_orange_body.png"
+    },
+    "tracemarker/yellow": {
+      "arrow": "tracemarker_yellow_arrow.png",
+      "body": "tracemarker_yellow_body.png"
+    },
+    "tracemarker/blue": {
+      "arrow": "tracemarker_blue_arrow.png",
+      "body": "tracemarker_blue_body.png"
+    },
+    "tracemarker/purple": {
+      "body": "tracemarker_purple_body.png",
+      "arrow": "tracemarker_purple_arrow.png"
+    },
+    "tracemarker/red": {
+      "body": "tracemarker_red_body.png",
+      "arrow": "tracemarker_red_arrow.png"
+    },
+    "tracefitmarker/pink": {
+      "body": "tracefitmarker_pink_body.png",
+      "arrow": "tracefitmarker_pink_arrow.png"
+    },
+    "tracefitmarker/lightblue": {
+      "arrow": "tracefitmarker_lightblue_arrow.png",
+      "body": "tracefitmarker_lightblue_body.png"
+    },
+    "tracefitmarker/green": {
+      "arrow": "tracefitmarker_green_arrow.png",
+      "body": "tracefitmarker_green_body.png"
+    },
+    "tracefitmarker/orange": {
+      "arrow": "tracefitmarker_orange_arrow.png",
+      "body": "tracefitmarker_orange_body.png"
+    },
+    "tracefitmarker/yellow": {
+      "arrow": "tracefitmarker_yellow_arrow.png",
+      "body": "tracefitmarker_yellow_body.png"
+    },
+    "tracefitmarker/blue": {
+      "arrow": "tracefitmarker_blue_arrow.png",
+      "body": "tracefitmarker_blue_body.png"
+    },
+    "tracefitmarker/purple": {
+      "body": "tracefitmarker_purple_body.png",
+      "arrow": "tracefitmarker_purple_arrow.png"
+    },
+    "tracefitmarker/red": {
+      "body": "tracefitmarker_red_body.png",
+      "arrow": "tracefitmarker_red_arrow.png"
+    },
+    "hightouchmarker/pink": {
+      "body": "hightouchmarker_pink_body.png",
+      "ring": "hightouchmarker_pink_ring.png"
+    },
+    "hightouchmarker/lightblue": {
+      "body": "hightouchmarker_lightblue_body.png",
+      "ring": "hightouchmarker_lightblue_ring.png"
+    },
+    "hightouchmarker/green": {
+      "body": "hightouchmarker_green_body.png",
+      "ring": "hightouchmarker_green_ring.png"
+    },
+    "hightouchmarker/orange": {
+      "body": "hightouchmarker_orange_body.png",
+      "ring": "hightouchmarker_orange_ring.png"
+    },
+    "hightouchmarker/yellow": {
+      "body": "hightouchmarker_yellow_body.png",
+      "ring": "hightouchmarker_yellow_ring.png"
+    },
+    "hightouchmarker/blue": {
+      "body": "hightouchmarker_blue_body.png",
+      "ring": "hightouchmarker_blue_ring.png"
+    },
+    "hightouchmarker/purple": {
+      "body": "hightouchmarker_purple_body.png",
+      "ring": "hightouchmarker_purple_ring.png"
+    },
+    "hightouchmarker/red": {
+      "body": "hightouchmarker_red_body.png",
+      "ring": "hightouchmarker_red_ring.png"
+    },
+    "pose": {},
+    "spark": {}
+  }
+}

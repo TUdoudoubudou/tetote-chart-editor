@@ -1,0 +1,17 @@
+# never commit official song data / local runtime data
+__pycache__/
+*.pyc
+*.log
+editor_config.json
+songs/
+data/*
+audio/m*.mp3
+charts.js
+charts.json
+library.js
+waveforms.js
+audio.json
+*.vrm
+*.bak
+.DS_Store
+Thumbs.db
